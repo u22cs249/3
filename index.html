@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AlgoViz Lab Pro</title>
+    <style>
+        :root {
+            --bg: #0f172a; --card: #1e293b; --primary: #38bdf8;
+            --accent: #fbbf24; --success: #22c55e; --danger: #ef4444;
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { margin: 0; background: var(--bg); color: white; overflow-x: hidden; }
+        
+        .screen { padding: 20px; transition: 0.5s; }
+        .hidden { display: none !important; }
+
+        /* Home Screen */
+        .hero { text-align: center; margin-top: 50px; }
+        .menu-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px; max-width: 900px; margin: 40px auto;
+        }
+        .btn-card {
+            background: var(--card); border: 1px solid rgba(255,255,255,0.1);
+            color: white; padding: 25px 10px; border-radius: 12px;
+            cursor: pointer; transition: 0.3s; font-weight: bold;
+        }
+        .btn-card:hover { border-color: var(--primary); transform: translateY(-5px); }
+
+        /* Lab Layout */
+        .lab-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .lab-container { display: flex; flex-direction: column; gap: 20px; }
+        @media (min-width: 768px) { .lab-container { flex-direction: row; } }
+
+        .sidebar { flex: 1; background: var(--card); padding: 20px; border-radius: 12px; }
+        .viz-area { flex: 3; background: var(--card); padding: 20px; border-radius: 12px; min-height: 450px; }
+
+        /* Bars */
+        .array-box {
+            height: 300px; display: flex; align-items: flex-end;
+            justify-content: center; border-bottom: 2px solid #334155; margin-bottom: 20px;
+        }
+        .bar {
+            width: 35px; margin: 0 2px; background: var(--primary);
+            transition: 0.3s all; border-radius: 4px 4px 0 0;
+            display: flex; justify-content: center; align-items: flex-start;
+            font-size: 11px; padding-top: 5px; color: white;
+        }
+
+        /* Controls */
+        .controls { margin-top: 20px; display: flex; flex-direction: column; gap: 10px; }
+        button { padding: 12px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        #start-btn { background: var(--success); color: white; }
+        #reset-btn { background: var(--danger); color: white; }
+        
+        .log-box {
+            background: #000; color: #10b981; padding: 10px;
+            height: 150px; overflow-y: auto; border-radius: 6px;
+            font-family: monospace; font-size: 13px; margin-top: 15px;
+        }
+        .desc-text { color: #94a3b8; font-size: 14px; line-height: 1.5; margin-bottom: 15px; border-left: 3px solid var(--primary); padding-left: 10px;}
+    </style>
+</head>
+<body>
+
+    <div id="home-screen" class="screen">
+        <div class="hero">
+            <h1>AlgoViz Lab</h1>
+            <p>Select an algorithm to begin visualization</p>
+        </div>
+        <div class="menu-grid">
+            <button class="btn-card" onclick="openLab('bubble')">Bubble Sort</button>
+            <button class="btn-card" onclick="openLab('merge')">Merge Sort</button>
+            <button class="btn-card" onclick="openLab('linear')">Linear Search</button>
+            <button class="btn-card" onclick="openLab('binary')">Binary Search</button>
+        </div>
+    </div>
+
+    <div id="lab-screen" class="screen hidden">
+        <div class="lab-header">
+            <button onclick="goHome()" style="background: #334155; color: white;">← Back</button>
+            <h2 id="algo-title">Algorithm</h2>
+        </div>
+
+        <div class="lab-container">
+            <aside class="sidebar">
+                <h3>Description</h3>
+                <div id="algo-desc" class="desc-text"></div>
+                
+                <div class="controls">
+                    <button id="start-btn" onclick="runAlgorithm()">▶ Start Visualization</button>
+                    <button id="reset-btn" onclick="resetAll()">⏹ Reset Array</button>
+                    <label>Speed</label>
+                    <input type="range" id="speed" min="1" max="480" value="250">
+                </div>
+                <div id="log" class="log-box"></div>
+            </aside>
+
+            <main class="viz-area">
+                <div id="array-container" class="array-box"></div>
+                <div id="target-display" style="text-align: center; font-weight: bold; font-size: 1.2rem;"></div>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        let array = [];
+        let isRunning = false;
+        let activeAlgo = "";
+
+        const descriptions = {
+            'bubble': "Bubble Sort repeatedly swaps adjacent elements if they are in the wrong order. The largest elements 'bubble' to the end of the array first.",
+            'merge': "Merge Sort is a Divide and Conquer algorithm. It divides the array into halves, sorts them, and then merges them back together.",
+            'linear': "Linear Search checks every single element in the array one by one until it finds the target value. Best for unsorted data.",
+            'binary': "Binary Search is extremely fast but requires a SORTED array. It repeatedly halves the search area until the target is found."
+        };
+
+        function openLab(algo) {
+            activeAlgo = algo;
+            document.getElementById('home-screen').classList.add('hidden');
+            document.getElementById('lab-screen').classList.remove('hidden');
+            document.getElementById('algo-title').innerText = algo.toUpperCase();
+            document.getElementById('algo-desc').innerText = descriptions[algo];
+            resetAll();
+        }
+
+        function goHome() { 
+            isRunning = false;
+            document.getElementById('home-screen').classList.remove('hidden');
+            document.getElementById('lab-screen').classList.add('hidden');
+        }
+
+        function resetAll() {
+            isRunning = false;
+            document.getElementById('log').innerHTML = "Ready.";
+            document.getElementById('target-display').innerText = "";
+            generateArray();
+        }
+
+        function generateArray() {
+            array = Array.from({length: 12}, () => Math.floor(Math.random() * 90) + 10);
+            if(activeAlgo === 'binary') array.sort((a,b) => a-b);
+            renderBars();
+        }
+
+        function renderBars() {
+            const container = document.getElementById('array-container');
+            container.innerHTML = "";
+            array.forEach((val, i) => {
+                const bar = document.createElement("div");
+                bar.className = "bar";
+                bar.id = `bar-${i}`;
+                bar.style.height = `${val * 3}px`;
+                bar.innerText = val;
+                container.appendChild(bar);
+            });
+        }
+
+        const sleep = () => new Promise(r => setTimeout(r, 500 - document.getElementById('speed').value));
+
+        async function logMsg(m) {
+            const l = document.getElementById('log');
+            l.innerHTML = `<div>> ${m}</div>` + l.innerHTML;
+        }
+
+        async function runAlgorithm() {
+            if(isRunning) return;
+            isRunning = true;
+            if(activeAlgo === 'bubble') await bubbleSort();
+            if(activeAlgo === 'linear') await linearSearch();
+            if(activeAlgo === 'binary') await binarySearch();
+            if(activeAlgo === 'merge') await mergeSort(0, array.length - 1);
+            isRunning = false;
+        }
+
+        // --- BINARY SEARCH (FIXED) ---
+        
+        async function binarySearch() {
+            let target = array[Math.floor(Math.random() * array.length)];
+            document.getElementById('target-display').innerText = `Target: ${target}`;
+            let bars = document.getElementsByClassName('bar');
+            let low = 0, high = array.length - 1;
+
+            while (low <= high) {
+                if(!isRunning) return;
+                let mid = Math.floor((low + high) / 2);
+                
+                // Highlight middle
+                bars[mid].style.background = "orange";
+                await logMsg(`Checking middle index ${mid} (Value: ${array[mid]})`);
+                await sleep();
+
+                if (array[mid] === target) {
+                    bars[mid].style.background = "var(--success)";
+                    await logMsg(`FOUND ${target}!`);
+                    return;
+                }
+
+                if (array[mid] < target) {
+                    await logMsg(`${array[mid]} < ${target}. Discarding left side.`);
+                    for(let i = low; i <= mid; i++) {
+                        bars[i].style.background = "var(--danger)";
+                        bars[i].style.opacity = "0.3";
+                    }
+                    low = mid + 1;
+                } else {
+                    await logMsg(`${array[mid]} > ${target}. Discarding right side.`);
+                    for(let i = mid; i <= high; i++) {
+                        bars[i].style.background = "var(--danger)";
+                        bars[i].style.opacity = "0.3";
+                    }
+                    high = mid - 1;
+                }
+                await sleep();
+            }
+        }
+
+        // --- BUBBLE SORT (FIXED) ---
+        
+        async function bubbleSort() {
+            let bars = document.getElementsByClassName('bar');
+            for (let i = 0; i < array.length; i++) {
+                for (let j = 0; j < array.length - i - 1; j++) {
+                    if(!isRunning) return;
+                    bars[j].style.background = "orange";
+                    bars[j+1].style.background = "orange";
+                    await sleep();
+
+                    if (array[j] > array[j + 1]) {
+                        await logMsg(`Swap ${array[j]} and ${array[j+1]}`);
+                        [array[j], array[j + 1]] = [array[j + 1], array[j]];
+                        // Update UI heights and text
+                        bars[j].style.height = `${array[j] * 3}px`;
+                        bars[j].innerText = array[j];
+                        bars[j+1].style.height = `${array[j+1] * 3}px`;
+                        bars[j+1].innerText = array[j+1];
+                    }
+                    bars[j].style.background = "var(--primary)";
+                    bars[j+1].style.background = "var(--primary)";
+                }
+                bars[array.length - i - 1].style.background = "var(--success)";
+            }
+        }
+
+        // Linear Search
+        async function linearSearch() {
+            let target = array[Math.floor(Math.random() * array.length)];
+            document.getElementById('target-display').innerText = `Target: ${target}`;
+            let bars = document.getElementsByClassName('bar');
+            for (let i = 0; i < array.length; i++) {
+                if(!isRunning) return;
+                bars[i].style.background = "orange";
+                await logMsg(`Checking index ${i}...`);
+                await sleep();
+                if(array[i] === target) {
+                    bars[i].style.background = "var(--success)";
+                    await logMsg(`Match found!`);
+                    return;
+                }
+                bars[i].style.background = "var(--danger)";
+            }
+        }
+
+        // Merge Sort
+        
+        async function mergeSort(l, r) {
+            if (l >= r || !isRunning) return;
+            const m = Math.floor((l + r) / 2);
+            await mergeSort(l, m);
+            await mergeSort(m + 1, r);
+            await merge(l, m, r);
+        }
+
+        async function merge(l, m, r) {
+            let left = array.slice(l, m + 1);
+            let right = array.slice(m + 1, r + 1);
+            let i = 0, j = 0, k = l;
+            let bars = document.getElementsByClassName('bar');
+            while (i < left.length && j < right.length) {
+                if(!isRunning) return;
+                if (left[i] <= right[j]) array[k] = left[i++];
+                else array[k] = right[j++];
+                bars[k].style.height = `${array[k] * 3}px`;
+                bars[k].innerText = array[k];
+                bars[k].style.background = "yellow";
+                await sleep();
+                k++;
+            }
+            while (i < left.length) {
+                array[k] = left[i++];
+                bars[k].style.height = `${array[k] * 3}px`;
+                bars[k].innerText = array[k++];
+            }
+            while (j < right.length) {
+                array[k] = right[j++];
+                bars[k].style.height = `${array[k] * 3}px`;
+                bars[k].innerText = array[k++];
+            }
+        }
+    </script>
+</body>
+</html>
